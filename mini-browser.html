@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mini Browser</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f5ef;--bar:#efece3;--surface:#fffdf8;--text:#1d1d1b;--muted:#6b6a64;--accent:#c4562b;--line:#e0dccf;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b19;--bar:#262624;--surface:#2f2f2c;--text:#ecebe6;--muted:#a09f97;--accent:#e8784d;--line:#403f3b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b1b19;--bar:#262624;--surface:#2f2f2c;--text:#ecebe6;--muted:#a09f97;--accent:#e8784d;--line:#403f3b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+#tabs{display:flex;gap:4px;padding:6px 6px 0;background:var(--bar);overflow-x:auto;flex:none}
+.tab{display:flex;align-items:center;gap:6px;max-width:170px;min-width:90px;padding:7px 8px 7px 12px;border-radius:10px 10px 0 0;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+.tab.on{background:var(--surface);color:var(--text)}
+.tab span{overflow:hidden;text-overflow:ellipsis;flex:1}
+.tab b{font-weight:400;opacity:.6;padding:0 4px;border-radius:50%}
+.tab b:hover{background:var(--line)}
+#plus{border:0;background:none;color:var(--muted);font-size:20px;padding:0 10px;cursor:pointer}
+#bar{display:flex;gap:6px;padding:8px;background:var(--surface);border-bottom:1px solid var(--line);flex:none}
+#bar button{border:0;background:none;color:var(--text);font-size:18px;width:34px;height:34px;border-radius:8px;cursor:pointer}
+#bar button:hover:not(:disabled){background:var(--bar)}
+#bar button:disabled{opacity:.3;cursor:default}
+#addr{flex:1;min-width:0;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:17px;padding:0 14px;height:34px;font:inherit}
+#addr:focus{outline:2px solid var(--accent);outline-offset:-1px}
+#note{display:none;padding:5px 12px;font-size:12.5px;background:var(--bar);color:var(--muted);flex:none}
+#note a{color:var(--accent)}
+#frames{flex:1;position:relative;min-height:0;background:var(--surface)}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:#fff}
+iframe.on{display:block}
+</style>
+</head>
+<body>
+<div id="tabs"></div>
+<div id="bar">
+  <button id="back" title="Back">←</button>
+  <button id="fwd" title="Forward">→</button>
+  <button id="reload" title="Reload">⟳</button>
+  <button id="home" title="Home">⌂</button>
+  <input id="addr" placeholder="Search Wikipedia or type a web address" autocapitalize="off" autocomplete="off" spellcheck="false">
+</div>
+<div id="note">Some sites don’t allow being shown inside other pages. If this one looks blank, <a id="ext" target="_blank" rel="noopener">open it in a real tab ↗</a></div>
+<div id="frames"></div>
+
+<script>
+const css='<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px;background:#f7f5ef;color:#1d1d1b}@media(prefers-color-scheme:dark){body{background:#2f2f2c;color:#ecebe6}input,textarea{background:#1b1b19;color:#ecebe6;border-color:#403f3b!important}.t{background:#262624!important;color:#ecebe6!important}}h1{font-size:22px;margin:0 0 16px}input,textarea{font:inherit;width:100%;padding:10px 14px;border:1px solid #d6d3c9;border-radius:10px;background:#fff;color:inherit}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:20px}.t{border:1px solid #e0dccf;background:#fffdf8;color:#1d1d1b;border-radius:12px;padding:16px 10px;font:inherit;cursor:pointer;text-align:center}.t:hover{outline:2px solid #c4562b}</style>';
+const go=u=>"parent.postMessage({go:'"+u+"'},'*')";
+const pages={
+ 'browser://home':{title:'Start',html:()=>css+'<div style="text-align:center;padding:28px 0 8px"><h1 style="font-size:44px;letter-spacing:-1px;margin:0"><b>Mini</b><span style="font-weight:300">Browser</span></h1><p style="color:#6b6a64;margin:8px 0 22px">Browse smarter. Tabs, notes, videos and more in one page.</p></div><input placeholder="Search Wikipedia or enter an address" onkeydown="if(event.key===\'Enter\')parent.postMessage({go:this.value},\'*\')"><div class="g">'+
+  [['Wikipedia','https://en.wikipedia.org'],['OpenStreetMap','https://www.openstreetmap.org'],['Example.com','https://example.com'],['BullBooks','https://bull33.org'],['YouTube','browser://youtube'],['Notes','browser://notes'],['Calculator','browser://calc']].map(([n,u])=>'<button class="t" onclick="'+go(u)+'">'+n+'</button>').join('')+'</div>'},
+ 'browser://notes':{title:'Notes',html:()=>css+'<h1>Notes</h1><textarea rows="14" placeholder="Jot something down. It stays while this tab is open."></textarea>'},
+ 'browser://youtube':{title:'YouTube',html:()=>css+`<h1>YouTube</h1><input placeholder="Paste a YouTube link and press Enter" onkeydown="if(event.key!=='Enter')return;var v=document.getElementById('v'),m=this.value.match(/(?:v=|youtu[.]be[/]|embed[/]|shorts[/])([A-Za-z0-9_-]{11})/);if(!m){v.textContent='That doesn’t look like a YouTube link.';return}var f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+m[1];f.allowFullscreen=true;f.allow='autoplay; encrypted-media; picture-in-picture';f.style.cssText='width:100%;aspect-ratio:16/9;border:0;border-radius:12px';v.replaceChildren(f)"><div id="v" style="margin-top:16px"></div>`},
+ 'browser://calc':{title:'Calculator',html:()=>css+'<h1>Calculator</h1><input id="i" placeholder="e.g. (12+8)*3/4" oninput="try{var v=this.value;o.textContent=/^[\\d+\\-*/().% ]+$/.test(v)&&v.trim()?\'= \'+Function(\'return (\'+v+\')\')():\'\'}catch(e){o.textContent=\'\'}"><p id="o" style="font-size:28px;margin:16px 0"></p>'}
+};
+const tabs=[];let cur=null,nid=1;
+const $=s=>document.querySelector(s);
+
+function norm(v){
+  v=v.trim();
+  if(!v)return 'browser://home';
+  if(v.startsWith('browser://'))return pages[v]?v:'browser://home';
+  if(/^https?:\/\//i.test(v))return v;
+  if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v))return 'https://'+v;
+  return 'https://en.wikipedia.org/w/index.php?search='+encodeURIComponent(v);
+}
+function titleOf(u){
+  if(pages[u])return pages[u].title;
+  try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}
+}
+function load(t){
+  const u=t.hist[t.i],f=t.frame;
+  if(pages[u]){f.setAttribute('sandbox','allow-scripts');f.removeAttribute('src');f.srcdoc=pages[u].html()}
+  else{f.setAttribute('sandbox',window.PROXY?'allow-scripts allow-forms allow-popups':'allow-scripts allow-same-origin allow-forms allow-popups');f.removeAttribute('srcdoc');f.src=window.PROXY?'/proxy?url='+encodeURIComponent(u):u}
+  render();
+}
+function nav(t,v){
+  const u=norm(v);
+  t.hist=t.hist.slice(0,t.i+1);t.hist.push(u);t.i=t.hist.length-1;
+  load(t);
+}
+function newTab(v){
+  const f=document.createElement('iframe');
+  $('#frames').appendChild(f);
+  const t={id:nid++,hist:[],i:-1,frame:f};
+  tabs.push(t);cur=t;nav(t,v||'browser://home');
+}
+function closeTab(t){
+  const k=tabs.indexOf(t);
+  t.frame.remove();tabs.splice(k,1);
+  if(!tabs.length){newTab();return}
+  if(cur===t)cur=tabs[Math.max(0,k-1)];
+  render();
+}
+function render(){
+  const bar=$('#tabs');bar.innerHTML='';
+  tabs.forEach(t=>{
+    const d=document.createElement('div');
+    d.className='tab'+(t===cur?' on':'');
+    const s=document.createElement('span');s.textContent=titleOf(t.hist[t.i]);
+    const x=document.createElement('b');x.textContent='×';
+    x.onclick=e=>{e.stopPropagation();closeTab(t)};
+    d.append(s,x);d.onclick=()=>{cur=t;render()};
+    bar.appendChild(d);
+    t.frame.classList.toggle('on',t===cur);
+  });
+  const p=document.createElement('button');p.id='plus';p.textContent='+';p.title='New tab';p.onclick=()=>newTab();
+  bar.appendChild(p);
+  const u=cur.hist[cur.i],internal=!!pages[u];
+  $('#addr').value=internal?'':u;
+  $('#back').disabled=cur.i<1;
+  $('#fwd').disabled=cur.i>=cur.hist.length-1;
+  $('#note').style.display=internal||window.PROXY?'none':'block';
+  if(!internal)$('#ext').href=u;
+}
+$('#back').onclick=()=>{if(cur.i>0){cur.i--;load(cur)}};
+$('#fwd').onclick=()=>{if(cur.i<cur.hist.length-1){cur.i++;load(cur)}};
+$('#reload').onclick=()=>load(cur);
+$('#home').onclick=()=>nav(cur,'browser://home');
+$('#addr').addEventListener('keydown',e=>{if(e.key==='Enter'){nav(cur,e.target.value);e.target.blur()}});
+$('#addr').addEventListener('focus',e=>e.target.select());
+window.addEventListener('message',e=>{
+  const t=tabs.find(t=>t.frame.contentWindow===e.source);
+  if(t&&e.data&&typeof e.data.go==='string')nav(t,e.data.go);
+  if(t&&e.data&&typeof e.data.nav==='string'&&t.hist[t.i]!==e.data.nav){t.hist=t.hist.slice(0,t.i+1);t.hist.push(e.data.nav);t.i++;render()}
+});
+newTab();
+</script>
+</body>
+</html>
