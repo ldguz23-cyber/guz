@@ -32,7 +32,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;ba
 iframe.on{display:block}
 iframe.int{background:var(--bg)}
 :root[data-space] iframe.int{background:transparent;color-scheme:normal}
-#panel{position:absolute;top:100%;right:8px;z-index:20;width:250px;margin-top:6px;padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#panel{position:absolute;top:100%;right:8px;z-index:20;width:270px;max-height:75vh;overflow:auto;margin-top:6px;padding:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 #panel[hidden]{display:none}
 #panel .ph{font-weight:600;margin-bottom:10px}
 #sw{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -40,6 +40,10 @@ iframe.int{background:var(--bg)}
 #panel .pc{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
 #panel #cc{width:44px;height:30px;padding:0;border:0;background:none;cursor:pointer}
 #panel #rs{width:100%;height:34px;margin-top:12px;border:1px solid var(--line);border-radius:8px;font-size:14px}
+#panel .sp{margin-top:16px}
+#panel .hint{font-size:12px;color:var(--muted);margin:-4px 0 6px}
+#panel .f{display:block;width:100%;height:34px;margin-top:6px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit}
+#panel .b{width:100%;height:34px;margin-top:8px;border:1px solid var(--line);border-radius:8px;font-size:14px}
 </style>
 </head>
 <body>
@@ -56,6 +60,16 @@ iframe.int{background:var(--bg)}
     <div id="sw"></div>
     <label class="pc"><span>Custom color</span><input type="color" id="cc" value="#f7f5ef"></label>
     <button id="rs">Reset to default</button>
+    <div class="ph sp">Search engine</div>
+    <div class="hint">Wikipedia is the safest choice. The others may load poorly.</div>
+    <select id="eng" class="f"><option value="wiki">Wikipedia</option><option value="ddg">DuckDuckGo</option><option value="google">Google</option><option value="bing">Bing</option></select>
+    <div class="ph sp">Start page title</div>
+    <input id="ttl" class="f" maxlength="24">
+    <div class="ph sp">Add a shortcut</div>
+    <input id="tn" class="f" placeholder="Name" maxlength="24">
+    <input id="tu" class="f" placeholder="Address, e.g. bbc.com" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <button id="ta" class="b">Add to start page</button>
+    <button id="tc" class="b">Remove my shortcuts</button>
   </div>
 </div>
 <div id="note">Some sites don’t allow being shown inside other pages. If this one looks blank, <a id="ext" target="_blank" rel="noopener">open it in a real tab ↗</a></div>
@@ -65,8 +79,8 @@ iframe.int{background:var(--bg)}
 const css='<style>body{font:15px/1.5 system-ui,sans-serif;margin:0;padding:24px;background:#f7f5ef;color:#1d1d1b}@media(prefers-color-scheme:dark){body{background:#2f2f2c;color:#ecebe6}input,textarea{background:#1b1b19;color:#ecebe6;border-color:#403f3b!important}.t{background:#262624!important;color:#ecebe6!important}}h1{font-size:22px;margin:0 0 16px}input,textarea{font:inherit;width:100%;padding:10px 14px;border:1px solid #d6d3c9;border-radius:10px;background:#fff;color:inherit}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:20px}.t{border:1px solid #e0dccf;background:#fffdf8;color:#1d1d1b;border-radius:12px;padding:16px 10px;font:inherit;cursor:pointer;text-align:center}.t:hover{outline:2px solid #c4562b}</style>';
 const go=u=>"parent.postMessage({go:'"+u+"'},'*')";
 const pages={
- 'browser://home':{title:'Start',html:()=>css+'<div style="text-align:center;padding:28px 0 8px"><h1 style="font-size:44px;letter-spacing:-1px;margin:0"><b>Mini</b><span style="font-weight:300">Browser</span></h1><p style="color:#6b6a64;margin:8px 0 22px">Browse smarter. Tabs, notes, videos and more in one page.</p></div><input placeholder="Search Wikipedia or enter an address" onkeydown="if(event.key===\'Enter\')parent.postMessage({go:this.value},\'*\')"><div class="g">'+
-  [['Wikipedia','https://en.wikipedia.org'],['OpenStreetMap','https://www.openstreetmap.org'],['Example.com','https://example.com'],['BullBooks','https://bull33.org'],['YouTube','browser://youtube'],['Notes','browser://notes'],['Calculator','browser://calc']].map(([n,u])=>'<button class="t" onclick="'+go(u)+'">'+n+'</button>').join('')+'</div>'},
+ 'browser://home':{title:'Start',html:()=>css+'<div style="text-align:center;padding:28px 0 8px"><h1 style="font-size:44px;letter-spacing:-1px;margin:0"><b>'+esc(S.title)+'</b></h1><p style="color:#6b6a64;margin:8px 0 22px">Browse smarter. Tabs, notes, videos and more in one page.</p></div><input placeholder="Search Wikipedia or enter an address" onkeydown="if(event.key===\'Enter\')parent.postMessage({go:this.value},\'*\')"><div class="g">'+
+  [['Wikipedia','https://en.wikipedia.org'],['OpenStreetMap','https://www.openstreetmap.org'],['Example.com','https://example.com'],['BullBooks','https://bull33.org'],['YouTube','browser://youtube'],['Notes','browser://notes'],['Calculator','browser://calc'],...S.tiles.map(t=>[esc(t.n),t.u])].map(([n,u])=>'<button class="t" onclick="'+go(u)+'">'+n+'</button>').join('')+'</div>'},
  'browser://notes':{title:'Notes',html:()=>css+'<h1>Notes</h1><textarea rows="14" placeholder="Jot something down. It stays while this tab is open."></textarea>'},
  'browser://youtube':{title:'YouTube',html:()=>css+`<h1>YouTube</h1><input placeholder="Paste a YouTube link and press Enter" onkeydown="if(event.key!=='Enter')return;var v=document.getElementById('v'),m=this.value.match(/(?:v=|youtu[.]be[/]|embed[/]|shorts[/])([A-Za-z0-9_-]{11})/);if(!m){v.textContent='That doesn’t look like a YouTube link.';return}var f=document.createElement('iframe');f.src='https://www.youtube-nocookie.com/embed/'+m[1];f.allowFullscreen=true;f.allow='autoplay; encrypted-media; picture-in-picture';f.style.cssText='width:100%;aspect-ratio:16/9;border:0;border-radius:12px';v.replaceChildren(f)"><div id="v" style="margin-top:16px"></div>`},
  'browser://calc':{title:'Calculator',html:()=>css+'<h1>Calculator</h1><input id="i" placeholder="e.g. (12+8)*3/4" oninput="try{var v=this.value;o.textContent=/^[\\d+\\-*/().% ]+$/.test(v)&&v.trim()?\'= \'+Function(\'return (\'+v+\')\')():\'\'}catch(e){o.textContent=\'\'}"><p id="o" style="font-size:28px;margin:16px 0"></p>'}
@@ -80,7 +94,7 @@ function norm(v){
   if(v.startsWith('browser://'))return pages[v]?v:'browser://home';
   if(/^https?:\/\//i.test(v))return v;
   if(/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v))return 'https://'+v;
-  return 'https://en.wikipedia.org/w/index.php?search='+encodeURIComponent(v);
+  return ENG[S.eng]+encodeURIComponent(v);
 }
 function titleOf(u){
   if(pages[u])return pages[u].title;
@@ -190,7 +204,24 @@ $('#rs').onclick=()=>setBg(null,1);
 $('#gear').onclick=e=>{e.stopPropagation();$('#panel').hidden=!$('#panel').hidden};
 document.addEventListener('click',e=>{if(!e.target.closest('#panel'))$('#panel').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#panel').hidden=true});
-window.addEventListener('blur',()=>{$('#panel').hidden=true});
+window.addEventListener('blur',()=>{if(document.activeElement&&document.activeElement.tagName==='IFRAME')$('#panel').hidden=true});
+const ENG={wiki:'https://en.wikipedia.org/w/index.php?search=',ddg:'https://duckduckgo.com/?q=',google:'https://www.google.com/search?q=',bing:'https://www.bing.com/search?q='};
+let S={eng:'wiki',title:'MiniBrowser',tiles:[]};
+try{Object.assign(S,JSON.parse(localStorage.getItem('mb-set')||'{}'))}catch(e){}
+if(!ENG[S.eng])S.eng='wiki';
+if(!Array.isArray(S.tiles))S.tiles=[];
+S.title=String(S.title||'MiniBrowser').slice(0,24);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function saveS(){try{localStorage.setItem('mb-set',JSON.stringify(S))}catch(e){}tabs.forEach(t=>{if(t.hist[t.i]==='browser://home')load(t)})}
+$('#eng').value=S.eng;$('#ttl').value=S.title;
+$('#eng').onchange=e=>{S.eng=e.target.value;saveS()};
+$('#ttl').onchange=e=>{S.title=e.target.value.trim().slice(0,24)||'MiniBrowser';saveS()};
+$('#ta').onclick=()=>{
+  const n=$('#tn').value.trim(),u=norm($('#tu').value);
+  if(!n||u==='browser://home'||/['"<>\\]/.test(u))return;
+  S.tiles.push({n:n.slice(0,24),u});$('#tn').value='';$('#tu').value='';saveS();
+};
+$('#tc').onclick=()=>{S.tiles=[];saveS()};
 let saved=null;try{saved=localStorage.getItem('mb-bg')}catch(e){}
 setBg(saved||null,0);
 newTab();
